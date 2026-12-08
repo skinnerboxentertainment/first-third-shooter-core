@@ -1,9 +1,12 @@
-# Experiences
+# First/Third Shooter Core
 
 Small three.js experiences built for phones first, one folder each, deployed together as
 one static site.
 
-- **Play:** https://skinnerboxentertainment.github.io/experiences/
+Forked from `skinnerboxentertainment/experiences`: the same engine, tooling and deploy, as the
+base for a shooter that switches between first- and third-person views.
+
+- **Play:** https://skinnerboxentertainment.github.io/first-third-shooter-core/
 - **Add one:** `npm run new -- <slug> "<Title>" "<Description>"`, edit
   `play/<slug>/main.ts`, push to `main`. [CLAUDE.md](CLAUDE.md) has the steps and rules.
 - **Runtime:** [engine/](engine/README.md) provides the page, frame loop, controls for

@@ -39,7 +39,7 @@ function siteIcon(): Plugin {
 }
 
 export default defineConfig({
-  // Relative asset URLs, so the site works from any path (GitHub Pages serves it under /experiences/).
+  // Relative asset URLs, so the site works from any path (GitHub Pages serves it under /first-third-shooter-core/).
   base: './',
   plugins: [bootScreens(), siteIcon()],
   // Stamped on title screens (engine/flow-view.ts) so a reload shows whether a new build arrived.

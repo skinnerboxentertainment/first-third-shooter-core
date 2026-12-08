@@ -1,11 +1,11 @@
-# Experiences
+# First/Third Shooter Core
 
 A static site of small three.js experiences built for phones first. Every push to `main`
 runs `npm run check` (which includes a 180 KB per-page download limit) and the render
 check, and if both pass, deploys the whole site to GitHub Pages:
 
-- Gallery: https://skinnerboxentertainment.github.io/experiences/
-- One experience: https://skinnerboxentertainment.github.io/experiences/play/<slug>/
+- Gallery: https://skinnerboxentertainment.github.io/first-third-shooter-core/
+- One experience: https://skinnerboxentertainment.github.io/first-third-shooter-core/play/<slug>/
 
 Requests here usually arrive as a short spoken idea from a phone. The job is to turn it
 into a playable link with as little back-and-forth as possible. Rendering, input, camera,

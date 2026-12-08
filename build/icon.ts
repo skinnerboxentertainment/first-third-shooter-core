@@ -1,6 +1,6 @@
 /**
  * The site icon, `public/favicon.ico`, is copied to the root of the built site. GitHub Pages
- * serves the site under /experiences/, where a browser's default request for /favicon.ico
+ * serves the site under /first-third-shooter-core/, where a browser's default request for /favicon.ico
  * misses, so every page links the icon with a path relative to the page itself.
  */
 export function iconHref(pagePath: string): string {
