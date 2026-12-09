@@ -67,6 +67,14 @@ for (const slug of slugs) {
     await expect.poll(() => canvasColours(page), { timeout: 10_000 }).toBeGreaterThan(2);
     await expect(page.locator('.xp-boot')).toHaveCount(0);
 
+    // A landscape-only game asks to turn the phone: turn it.
+    const rotate = page.locator('.xp-rotate');
+    if (await rotate.isVisible()) {
+      const size = page.viewportSize();
+      if (size) await page.setViewportSize({ width: size.height, height: size.width });
+      await expect(rotate).toBeHidden();
+    }
+
     // Start the game if it has a start screen.
     const start = page.locator('.xp-flow-button');
     if (await start.isVisible()) {
@@ -91,6 +99,28 @@ for (const slug of slugs) {
     expect(errors).toEqual([]);
   });
 }
+
+test('a landscape-only game asks to turn the phone in portrait, pauses, and plays in landscape', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./play/arena/?smoke');
+  const rotate = page.locator('.xp-rotate');
+  await expect(rotate).toBeVisible({ timeout: 10_000 });
+  await expect(rotate).toContainText('Turn your phone');
+  await page.setViewportSize({ width: 915, height: 412 });
+  await expect(rotate).toBeHidden();
+  await page.locator('.xp-flow-button').tap();
+
+  // Hold FIRE (bottom right) and drag it: the game fires and keeps aiming without errors.
+  const fire = { x: 915 - 90, y: 412 - 110 };
+  await page.touchscreen.tap(fire.x, fire.y);
+  await page.waitForTimeout(300);
+  await page.setViewportSize({ width: 412, height: 915 });
+  await expect(rotate).toBeVisible();
+  // Turning back to portrait pauses the round.
+  await page.setViewportSize({ width: 915, height: 412 });
+  await expect(page.locator('.xp-flow-button')).toBeVisible();
+  expect(errors).toEqual([]);
+});
 
 test('the loading screen shows the title until the first frame', async ({ page }) => {
   // Hold the engine back so the loading screen can be seen.

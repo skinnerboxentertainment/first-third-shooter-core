@@ -98,6 +98,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #101418; }
   right: calc(8px + env(safe-area-inset-right)); width: 44px; height: 44px; border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(40, 50, 62, 0.8); color: inherit;
   font-size: 20px; touch-action: manipulation; }
+.xp-rotate { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 20px; background: rgba(12, 15, 19, 0.96); text-align: center; padding: 24px; }
+.xp-rotate[hidden] { display: none; }
+.xp-rotate-phone { width: 44px; height: 76px; border: 4px solid #dfe7ef; border-radius: 9px;
+  animation: xp-rotate 2.2s ease-in-out infinite; }
+.xp-rotate-text { margin: 0; font-size: 18px; font-weight: 700; max-width: 260px; }
+@keyframes xp-rotate { 0%, 25% { transform: rotate(0); } 55%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { .xp-rotate-phone { animation: none; transform: rotate(-90deg); } }
+.xp-perf { position: absolute; left: calc(8px + env(safe-area-inset-left)); bottom: calc(8px + env(safe-area-inset-bottom));
+  z-index: 40; padding: 4px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.7); color: #9effa8;
+  font: 12px/1.35 ui-monospace, monospace; white-space: pre; pointer-events: none; }
 `;
 
 /** Adds the engine's stylesheet to the page once. */

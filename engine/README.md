@@ -77,6 +77,7 @@ app.start();
 | Puzzle, board, drag-and-drop | `move: 'none', look: 'none'`; `onTap`, `onDrag` + `app.pick` | `app.topDownRig`, or place `app.camera` yourself |
 | Viewer, showcase | `move: 'none', look: 'drag'` | `app.orbitRig` |
 | One-button, runner | `move: 'none', look: 'none'`, one button | Place `app.camera` yourself |
+| First-person shooter | `move: 'stick', look: 'drag'`, a fire button with `look: true` | `app.addRig(new FirstPersonRig(app.camera, { target: body.position }))`, `Viewmodel` with `app.renderOnTop`, `hitscan`, `Tracers`, `Impacts`, `crosshair(app.hud)`, `app.landscapeOnly()`; see `play/arena` |
 | Retro, arcade, grid | `move: 'dpad', look: 'none', directions: 4 or 8`, 2 or 4 buttons; read `direction` | `app.topDownRig` |
 
 Add `hint: 'Tap the crystal'` to `controls` for one game-specific line in the first-run

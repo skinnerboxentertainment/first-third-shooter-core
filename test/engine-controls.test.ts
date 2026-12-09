@@ -376,4 +376,24 @@ describe('Controls', () => {
     expect(router.activePointers().map((a) => a.owner)).toEqual([null]);
     expect(controls.moveStick?.enabled).toBe(true);
   });
+
+  describe('a button with look', () => {
+    const FIRE = { id: 'fire', label: 'FIRE', look: true } as const;
+
+    it('keeps looking while a finger holding it drags', () => {
+      const { controls, step } = rig({ buttons: [FIRE] });
+      step(0, raw('down', 1, 710, 490, 0));
+      expect(controls.button('fire').pressed).toBe(true);
+      step(16, raw('move', 1, 760, 490, 16));
+      expect(controls.look.x).toBeGreaterThan(0);
+      expect(controls.button('fire').pressed).toBe(true);
+    });
+
+    it('does not look when look is off for the button', () => {
+      const { controls, step } = rig({ buttons: [{ id: 'fire', label: 'FIRE' }] });
+      step(0, raw('down', 1, 710, 490, 0));
+      step(16, raw('move', 1, 760, 490, 16));
+      expect(controls.look.x).toBe(0);
+    });
+  });
 });

@@ -2,6 +2,16 @@
 
 Each pull request raises `version` in `package.json` and adds a line here.
 
+## 0.3.0
+- New game: **Arena** (`play/arena`), first person on a 60-second target range, landscape only, with a stand-in gun.
+- Engine: `FirstPersonRig` (pitch clamp, portrait-safe field of view, head bob, landing dip) via `app.addRig`.
+- Engine: `Viewmodel` (held gun drawn after the world with its own camera; sway, bob, kick, muzzle flash) via `app.renderOnTop`.
+- Engine: `hitscan` with sphere and capsule hit zones and multipliers; `spreadDirection`; `CollisionWorld.raycast` now returns the surface normal.
+- Engine: `Tracers` and `Impacts` pools (one draw call each); `crosshair(hud)` with spread gap and hit marker.
+- Engine: `app.landscapeOnly()` with a "turn your phone" card that pauses play; `?debug` shows fps, frame time, draw calls and pixel ratio.
+- Controls: a button with `look: true` keeps aiming while held and dragged (the fire button).
+- Render check turns the phone for landscape-only games and tests the portrait card.
+
 ## 0.2.1
 - Design document (`docs/design.md`) and a first Kenney asset index (`docs/kenney-index.md`). No game changes.
 

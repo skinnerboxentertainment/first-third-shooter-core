@@ -30,6 +30,15 @@ describe('CollisionWorld', () => {
     expect(world.raycast(new THREE.Vector3(1, 5, 1), new THREE.Vector3(0, 1, 0))).toBeNull();
   });
 
+  it('gives the normal of the surface hit, facing the ray', () => {
+    const world = level(box(2, 2, 2, 5, 1, 0));
+    const floor = world.raycast(new THREE.Vector3(1, 5, 1), new THREE.Vector3(0, -1, 0));
+    expect(floor?.normal.y).toBeCloseTo(1);
+    const wall = world.raycast(new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0));
+    expect(wall?.normal.x).toBeCloseTo(-1);
+    expect(wall?.normal.length()).toBeCloseTo(1);
+  });
+
   it('includes pieces added later', () => {
     const world = level();
     world.add(box(2, 2, 2, 5, 1, 0));

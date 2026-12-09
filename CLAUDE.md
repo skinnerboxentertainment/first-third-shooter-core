@@ -29,7 +29,8 @@ Kenney asset packs.
    table in `engine/README.md`. Complete examples: `play/touch-demo` (third-person
    with collision), `play/crystal-clicker` (incremental with HUD and saving),
    `play/coin-rush` (a scored round with title and game-over screens) and
-   `play/retro-pad` (classic D-pad with 2 or 4 face buttons).
+   `play/retro-pad` (classic D-pad with 2 or 4 face buttons) and `play/arena` (first-person
+   shooter: rig, held gun, hitscan, tracers, crosshair, landscape only).
 3. Run `npm run check`, then `npm run smoke`. Both must pass; the deploy runs both, and
    a failure means nothing ships. The smoke run opens every experience in a phone-sized
    headless browser and fails if it errors or draws nothing.

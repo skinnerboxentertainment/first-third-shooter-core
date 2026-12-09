@@ -8,6 +8,8 @@ const SUBSTEPS = 4;
 export interface RayHit {
   readonly distance: number;
   readonly point: THREE.Vector3;
+  /** Unit normal of the surface hit, facing back toward the ray's origin. */
+  readonly normal: THREE.Vector3;
 }
 
 /**
@@ -43,7 +45,9 @@ export class CollisionWorld {
     const ray = new THREE.Ray(origin.clone(), direction.clone().normalize());
     const hit = this.octree.rayIntersect(ray);
     if (!hit || hit.distance > far) return null;
-    return { distance: hit.distance, point: hit.position.clone() };
+    const normal = hit.triangle.getNormal(new THREE.Vector3());
+    if (normal.dot(ray.direction) > 0) normal.negate();
+    return { distance: hit.distance, point: hit.position.clone(), normal };
   }
 
   /** Pushes a capsule out of the level. Used by `Mover`. */

@@ -104,6 +104,11 @@ export interface ButtonArea {
 export interface TouchButtonOptions {
   readonly name?: string;
   readonly area: (view: ViewSize) => ButtonArea;
+  /**
+   * Called with each movement, in CSS pixels, of a finger holding the button, so a held
+   * button can also steer, as a shooter's fire button keeps aiming while it fires.
+   */
+  readonly onDrag?: (dx: number, dy: number) => void;
 }
 
 /** A circular on-screen button. Any number of fingers may hold it. */
@@ -114,10 +119,12 @@ export class TouchButton implements PointerConsumer {
   enabled = true;
   private readonly held = new Set<number>();
   private latched = false;
+  private readonly drag: ((dx: number, dy: number) => void) | undefined;
 
   constructor(options: TouchButtonOptions) {
     this.name = options.name ?? 'button';
     this.area = options.area;
+    this.drag = options.onDrag;
   }
 
   /** True while at least one finger is on the button. */
@@ -142,6 +149,10 @@ export class TouchButton implements PointerConsumer {
     this.held.add(pointer.id);
     this.latched = true;
     return true;
+  }
+
+  onMove(pointer: Pointer): void {
+    if (this.held.has(pointer.id) && (pointer.dx !== 0 || pointer.dy !== 0)) this.drag?.(pointer.dx, pointer.dy);
   }
 
   onUp(pointer: Pointer): void {

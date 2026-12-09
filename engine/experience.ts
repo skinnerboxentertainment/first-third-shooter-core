@@ -25,7 +25,8 @@ import { Controls, type ControlsConfig } from './controls.js';
 import { GameFlow, type FlowConfig } from './flow.js';
 import { FlowView } from './flow-view.js';
 import { HintsView, controlHints, stickRingCentre } from './hints.js';
-import { Hud, type HudSheet } from './hud.js';
+import { Hud, isPortrait, type HudPrompt, type HudSheet } from './hud.js';
+import { FrameStats, perfText } from './perf.js';
 import { tuningForkIcon } from './icons.js';
 import { Particles, type BurstOptions } from './particles.js';
 import { Popups, type PopupOptions } from './popups.js';
@@ -63,6 +64,13 @@ export interface ExperienceConfig {
   readonly fov?: number;
   /** Element to build the experience in. Default `document.body`. */
   readonly mount?: HTMLElement;
+}
+
+/** A scene drawn over the world; see `Experience.renderOnTop`. */
+export interface OverlayPass {
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.Camera;
+  readonly visible: boolean;
 }
 
 export interface ScreenPoint {
@@ -120,7 +128,13 @@ export class Experience {
   private hintActed = false;
   private readySent = false;
   private previous = 0;
+  private previousFrameTime = 0;
   private sinceSave = 0;
+  private readonly overlays: OverlayPass[] = [];
+  private rotate: HudPrompt | null = null;
+  private readonly perfStats: FrameStats | null;
+  private readonly perfReadout: HTMLElement | null;
+  private perfAge = 0;
 
   constructor(config: ExperienceConfig) {
     injectStyles();
@@ -200,6 +214,14 @@ export class Experience {
 
     const debug = new URLSearchParams(location.search).has('debug') || location.hash === '#debug';
     this.debugOverlay = debug ? mountDebugOverlay(this.stage, this.input.router) : null;
+    // `?debug` also shows frame rate, frame time and draw calls, so a phone reports its own numbers.
+    this.perfStats = debug ? new FrameStats(60) : null;
+    this.perfReadout = debug ? document.createElement('div') : null;
+    if (this.perfReadout) {
+      this.perfReadout.className = 'xp-perf';
+      this.stage.append(this.perfReadout);
+      this.renderer.info.autoReset = false;
+    }
 
     this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -261,9 +283,45 @@ export class Experience {
     return flow;
   }
 
+  /**
+   * Draws `pass.scene` through `pass.camera` after the world each frame, over a cleared
+   * depth buffer, while `pass.visible` is true: for a first-person gun (`Viewmodel`) that
+   * must never poke through walls. Returns a function that removes it.
+   */
+  renderOnTop(pass: OverlayPass): () => void {
+    this.overlays.push(pass);
+    return () => {
+      const index = this.overlays.indexOf(pass);
+      if (index >= 0) this.overlays.splice(index, 1);
+    };
+  }
+
+  /**
+   * Makes this a landscape-only game: in portrait a card asks the player to turn the
+   * phone, the game pauses and the on-screen controls hide. iPhone browsers cannot lock
+   * the orientation, so asking is the only way. Call once.
+   */
+  landscapeOnly(text?: string): void {
+    this.rotate ??= this.hud.rotatePrompt(text);
+  }
+
+  /** True while a landscape-only game is waiting for the phone to turn. */
+  get waitingForLandscape(): boolean {
+    return this.rotate?.visible ?? false;
+  }
+
   /** A camera that circles `target`; updated automatically after game logic each frame. */
   orbitRig(config: OrbitRigConfig): OrbitRig {
     const rig = new OrbitRig(this.camera, config);
+    this.rigs.push(rig);
+    return rig;
+  }
+
+  /**
+   * Adds a camera rig made elsewhere, such as `new FirstPersonRig(app.camera, ...)`; it is
+   * updated after game logic each frame. Returns the rig.
+   */
+  addRig<R extends Rig>(rig: R): R {
     this.rigs.push(rig);
     return rig;
   }
@@ -358,6 +416,7 @@ export class Experience {
 
   start(): void {
     this.previous = performance.now();
+    this.previousFrameTime = this.previous;
     this.renderer.setAnimationLoop(this.frame);
   }
 
@@ -438,6 +497,14 @@ export class Experience {
     this.previous = now;
     const view = this.view;
     this.resize(view);
+    this.perfStats?.add((now - this.previousFrameTime) / 1000);
+    this.previousFrameTime = now;
+    if (this.perfStats) this.renderer.info.reset();
+    if (this.rotate) {
+      const portrait = isPortrait(view);
+      if (portrait && !this.rotate.visible) this.gameFlow?.pause();
+      this.rotate.setVisible(portrait);
+    }
     this.shake.remove(this.camera);
     this.shake.scale = this.reducedMotion ? 0 : 1;
 
@@ -473,11 +540,27 @@ export class Experience {
     this.shake.apply(this.camera, dt);
     this.popupLayer?.update(dt, this.camera, view);
 
-    const touchVisible = (this.scheme?.touchVisible ?? false) && (!flow || flow.playing);
+    const touchVisible =
+      (this.scheme?.touchVisible ?? false) && (!flow || flow.playing) && !this.waitingForLandscape;
     this.controlsLayer.style.display = touchVisible ? 'block' : 'none';
     for (const overlay of this.controlViews) overlay.update(view);
     this.debugOverlay?.update(view);
     this.renderer.render(this.scene, this.camera);
+    for (const pass of this.overlays) {
+      if (!pass.visible) continue;
+      // A fresh depth buffer, so walls in front of the player never cut a held gun.
+      this.renderer.autoClear = false;
+      this.renderer.clearDepth();
+      this.renderer.render(pass.scene, pass.camera);
+      this.renderer.autoClear = true;
+    }
+    if (this.perfStats && this.perfReadout) {
+      this.perfAge += dt;
+      if (this.perfAge >= 0.25) {
+        this.perfAge = 0;
+        this.perfReadout.textContent = perfText(this.perfStats, this.renderer.info.render, this.renderer.getPixelRatio());
+      }
+    }
     if (!this.readySent) {
       // Tells the page's loading screen (added at build time) that the first frame is up.
       this.readySent = true;

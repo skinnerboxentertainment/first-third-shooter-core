@@ -1,6 +1,6 @@
 # First/Third Shooter Core: design
 
-Status: **draft for review** (v0.2.1, 9 Dec 2026). Decisions marked *proposed* stand unless changed in review.
+Status: **accepted** (merged in v0.2.1; updated in v0.3.0, 9 Dec 2026). Decisions marked *proposed* were accepted when this document was merged.
 
 Research behind this document: [Shooter research](https://claude.ai/artifact/4Y3paEzCzfS9WY6P7n5fQ8)
 (five research passes plus a verification pass) and the [Kenney asset index](kenney-index.md).
@@ -83,20 +83,20 @@ The model loader is about 27 KB gzipped (measured: it would take Touch demo from
 
 | Piece | Responsibility | Milestone |
 | --- | --- | --- |
-| `firstPersonRig` | Yaw on the body, pitch on the camera (clamped ±85°), eye height, portrait-safe field of view, head bob, landing dip. | v0.3 |
+| `firstPersonRig` | Yaw on the body, pitch on the camera (clamped ±85°), eye height, portrait-safe field of view, head bob, landing dip. Registered with `app.addRig`. | v0.3 ✓ |
 | `shoulderRig` | Over-the-shoulder camera (0.6 m right, 3 m back), shoulder swap, pulls in at once when a wall intervenes and eases back out, fades the player when very close. | v0.4 |
 | `viewSwitch` | Shared yaw and pitch for both rigs; blends camera position over 0.25 s; swaps the gun model and body visibility; the body still casts a shadow in first person (layers, confirmed in r0.187). | v0.4 |
-| `viewmodel` | Draws the held gun in its own pass after clearing depth, with its own lights and 52° field of view, so it never pokes through walls. Sway and recoil kick. | v0.3 |
-| `fixedStep` | Simulation at a fixed 60 Hz with interpolation, replacing per-frame substeps. | v0.3 |
+| `viewmodel` | Draws the held gun in its own pass after clearing depth, with its own lights and 52° field of view, so it never pokes through walls. Sway and recoil kick. Registered with `app.renderOnTop`. | v0.3 ✓ |
+| `fixedStep` | Simulation at a fixed 60 Hz with interpolation, replacing per-frame substeps. | v0.4 (moved from v0.3: lands with the mover upgrades it affects) |
 | Mover upgrades | Coyote time, jump buffer, step-up for stairs, snap to ground, slope limit, crouch. | v0.4 |
-| `hitscan` | Ray against the level, then against enemy hitboxes (body capsule plus head sphere); nearest hit wins. | v0.3 |
-| `hitboxes` | Simple shapes attached to a character, made 10–20% generous for touch. | v0.5 |
+| `hitscan` | Ray against the level, then against enemy hitboxes (body capsule plus head sphere); nearest hit wins. | v0.3 ✓ |
+| `hitboxes` | Simple shapes attached to a character, made 10–20% generous for touch. Shapes and multipliers exist since v0.3; attaching them to animated characters is v0.5. | v0.5 |
 | `aimAssist` | Slowdown near targets, snap on aim, light magnetism, auto-fire test; measured in degrees; strength per input device. | v0.5 |
-| `pools` | Reusable tracers, muzzle flashes, impact marks and sparks, created at load. | v0.3 |
+| `pools` | Reusable tracers, muzzle flashes, impact marks and sparks, created at load. | v0.3 ✓ (tracers, impacts, flash) |
 | `shake` upgrade | "Trauma" model that decays, applied after the camera rig, never to the aim. | v0.7 |
-| `assets` | On-demand model loading (glTF, meshopt), progress on the loading screen, caching, one shared copy per model. | v0.3 |
-| `debugOverlay` | `?debug` shows fps, frame time, draw calls, triangles and pixel ratio. | v0.3 |
-| `orientationGate` | Portrait card for landscape-only games. | v0.3 |
+| `assets` | On-demand model loading (glTF, meshopt), progress on the loading screen, caching, one shared copy per model. | With the first Kenney pack (moved from v0.3: no assets yet) |
+| `debugOverlay` | `?debug` shows fps, frame time, draw calls, triangles and pixel ratio. | v0.3 ✓ |
+| `orientationGate` | Portrait card for landscape-only games (`app.landscapeOnly()`). | v0.3 ✓ |
 
 ### 5.3 Frame order
 
@@ -180,8 +180,8 @@ keeps apart from other enemies. Cover is a set of marked spots.
 | Version | Milestone | Done when |
 | --- | --- | --- |
 | 0.2.1 | This design | Merged. |
-| 0.3 | First person in an arena | Walk and look in a box arena in landscape; shoot targets with hit markers, sound and impact marks; held gun from Blaster Kit; `?debug` overlay; portrait card; asset budget check. 60 fps on the owner's phone. |
-| 0.4 | Third person | Shoulder camera with wall collision; 1P/3P button with a blend that keeps the aim; player model; mover upgrades. |
+| 0.3 | First person in an arena | Walk and look in a box arena in landscape; shoot targets with hit markers, sound and impact marks; held gun (stand-in until the Blaster Kit arrives); `?debug` overlay; portrait card. 60 fps on the owner's phone. |
+| 0.4 | Third person | Shoulder camera with wall collision; 1P/3P button with a blend that keeps the aim; player model; mover upgrades; fixed timestep. |
 | 0.5 | Enemies | Animated enemies with hitboxes and headshots; patrol, chase and attack; health and damage; auto-fire and aim assist. 15 enemies at 60 fps. |
 | 0.6 | A game | Waves, score, game over and restart through the engine's game flow; ammo and health pickups. |
 | 0.7 | Feel | Recoil, spread, shake, landing dip, head bob, a second weapon, gyro option, assist strength option. |
@@ -194,7 +194,8 @@ keeps apart from other enemies. Cover is a set of marked spots.
 - **Auto-fire feel** may make the game too easy; tuned in v0.5.
 - **iPhone limits:** no fullscreen or orientation lock; Safari's bottom bar takes space. Controls
   stay clear of the safe areas.
-- **Asset size creep** with liberal Kenney use; held back by the 3 MB check.
+- **Asset size creep** with liberal Kenney use; held back by the 3 MB check (added with the first pack).
+- **Shared engine size:** every page loads the shared engine chunk. Resonance (`gem-clicker`, hidden) is at 178.9 KB of 180. Shooter-only modules must stay free of module-level side effects (mark scratch objects `/* @__PURE__ */`) so they load only in games that use them.
 
 ## 14. References
 

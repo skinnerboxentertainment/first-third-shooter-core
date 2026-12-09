@@ -71,6 +71,16 @@ export function stripPosition(offset: number, reach: number): number {
 /** Marks a timing strip keeps on screen at once. */
 const STRIP_MARKS = 12;
 
+/** True when the screen is taller than it is wide. */
+export function isPortrait(view: { readonly width: number; readonly height: number }): boolean {
+  return view.height > view.width;
+}
+
+export interface HudPrompt {
+  setVisible(visible: boolean): void;
+  readonly visible: boolean;
+}
+
 export interface BannerOptions {
   /** CSS colour. Default white. */
   readonly color?: string;
@@ -322,6 +332,23 @@ export class Hud {
             if (state.enabled !== undefined) button.disabled = !state.enabled;
           },
         };
+      },
+    };
+  }
+
+  /** A full-screen card asking the player to turn the phone sideways. Hidden until shown. */
+  rotatePrompt(text = 'Turn your phone sideways to play'): HudPrompt {
+    const card = el('div', 'xp-rotate');
+    card.append(el('div', 'xp-rotate-phone'), el('p', 'xp-rotate-text', text));
+    card.hidden = true;
+    card.setAttribute('role', 'alert');
+    this.root.after(card);
+    return {
+      setVisible(visible) {
+        card.hidden = !visible;
+      },
+      get visible() {
+        return !card.hidden;
       },
     };
   }
