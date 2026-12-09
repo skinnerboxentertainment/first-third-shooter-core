@@ -22,7 +22,13 @@ describe('play/', () => {
     });
 
     it('has a meta.json the gallery can list', () => {
-      const meta: unknown = JSON.parse(readFileSync(resolve(playDir, slug, 'meta.json'), 'utf8'));
+      const raw = JSON.parse(readFileSync(resolve(playDir, slug, 'meta.json'), 'utf8')) as Record<
+        string,
+        unknown
+      >;
+      // Optional: "hidden": true leaves it out of the gallery.
+      const { hidden, ...meta } = raw;
+      expect(hidden === undefined || typeof hidden === 'boolean').toBe(true);
       expect(meta).toEqual({
         title: expect.stringMatching(/\S/) as unknown,
         description: expect.stringMatching(/\S/) as unknown,
