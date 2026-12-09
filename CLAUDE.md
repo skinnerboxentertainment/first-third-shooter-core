@@ -56,6 +56,10 @@ Nothing else needs editing: the build and the gallery discover the new folder.
 - **Bump the version when shipping a feature.** An experience with a title screen passes
   `version` to `app.flow`; raise it in each pull request that changes how the experience
   looks or plays, so a reload on the phone shows whether the new build arrived.
+- **Bump the site version in every pull request.** Raise `version` in `package.json`
+  (0.2.0 → 0.3.0 for a feature, → 0.2.1 for a fix). The gallery shows it with the
+  `designation` ("Demo"), the build time and the commit, so a reload on the phone shows
+  which build is live.
 - **Stay under the size limit.** `npm run check` fails if a page downloads more than
   180 KB of gzipped JavaScript. Load anything large (a physics engine, models) with a
   dynamic `import()` only in the experience that needs it.
