@@ -79,6 +79,20 @@ describe('Joystick', () => {
     expect(joystick.value).toEqual({ x: 0, y: 0 });
   });
 
+  it('reports drags of a finger holding it, and of no other finger', () => {
+    const router = new Router();
+    const moves: [number, number][] = [];
+    const fire = new TouchButton({
+      name: 'fire',
+      area: () => ({ x: 700, y: 500, radius: 50 }),
+      onDrag: (dx, dy) => moves.push([dx, dy]),
+    });
+    router.add(fire);
+    router.step(frame(0, raw('down', 1, 700, 500, 0), raw('move', 1, 712, 495, 8)));
+    router.step(frame(16, raw('down', 2, 100, 100, 16), raw('move', 2, 140, 100, 20)));
+    expect(moves).toEqual([[12, -5]]);
+  });
+
   it('claims nothing while disabled', () => {
     const { router, joystick } = stick();
     joystick.enabled = false;

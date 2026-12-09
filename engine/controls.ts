@@ -135,6 +135,11 @@ export interface ButtonConfig {
   /** `KeyboardEvent.code`, such as `Space`. */
   readonly key?: string;
   readonly pad?: XboxButton;
+  /**
+   * With `look: 'drag'`: dragging a finger that holds this button also looks around, so
+   * a fire button keeps aiming while held. Default false.
+   */
+  readonly look?: boolean;
 }
 
 export interface ControlsConfig {
@@ -258,6 +263,13 @@ export class Controls {
         const touch = new TouchButton({
           name: button.id,
           area: (view) => buttonLayout(buttons.length, view, actionSide())[index] ?? NOWHERE,
+          onDrag:
+            button.look === true && lookMode === 'drag'
+              ? (dx, dy) => {
+                  this.dragX += dx * DRAG_LOOK;
+                  this.dragY += dy * DRAG_LOOK;
+                }
+              : undefined,
         });
         this.touchInputs.push(touch);
         return { config: button, button: touch };

@@ -187,3 +187,132 @@ export class TopDownRig implements Rig {
     this.camera.lookAt(this.focus);
   }
 }
+
+/**
+ * Vertical field of view, in degrees, that keeps at least `minHorizontal` degrees across
+ * the screen: `base` on wide screens, widened on narrow (portrait) ones, capped at `max`.
+ */
+export function portraitSafeFov(aspect: number, base = 68, minHorizontal = 75, max = 100): number {
+  if (!(aspect > 0)) return base;
+  const halfH = THREE.MathUtils.degToRad(minHorizontal) / 2;
+  const needed = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(halfH) / aspect));
+  return Math.min(max, Math.max(base, needed));
+}
+
+export interface FirstPersonRigConfig {
+  /** The character's feet. The rig keeps this reference, so moving it moves the camera. */
+  readonly target: THREE.Vector3;
+  /** Height of the eyes above the feet. Default 1.6. */
+  readonly eyeHeight?: number;
+  /** Radians; 0 looks along -z. Default 0. */
+  readonly yaw?: number;
+  /** Radians above the horizon. Default 0. */
+  readonly pitch?: number;
+  /** Largest look up or down, in radians. Default 1.48 (about 85 degrees). */
+  readonly maxPitch?: number;
+  /** Vertical field of view on wide screens, in degrees; widened on narrow ones. Default 68. */
+  readonly fov?: number;
+  /** Head bob height at full walking speed, in world units; 0 turns it off. Default 0.03. */
+  readonly bob?: number;
+}
+
+/** Steps per second of the head bob at a walking speed of 1 unit per second. */
+const BOB_RATE = 1.6;
+/** Largest landing dip, in world units, and how fast it springs back (per second). */
+const DIP_MAX = 0.15;
+const DIP_RECOVER = 9;
+
+/**
+ * Looks out of a character's eyes: yaw turns the body, pitch tilts the head, clamped so
+ * the view never flips. Adds a subtle head bob while walking and a dip on landing.
+ */
+export class FirstPersonRig implements Rig {
+  yaw: number;
+  pitch: number;
+  eyeHeight: number;
+  /** Head bob height at full speed; 0 turns it off. */
+  bob: number;
+  readonly target: THREE.Vector3;
+  private readonly camera: THREE.Camera;
+  private readonly maxPitch: number;
+  private readonly baseFov: number;
+  private bobPhase = 0;
+  private bobWeight = 0;
+  private dip = 0;
+  private dipVelocity = 0;
+
+  constructor(camera: THREE.Camera, config: FirstPersonRigConfig) {
+    this.camera = camera;
+    this.target = config.target;
+    this.eyeHeight = config.eyeHeight ?? 1.6;
+    this.maxPitch = config.maxPitch ?? 1.48;
+    this.yaw = config.yaw ?? 0;
+    this.pitch = clamp(config.pitch ?? 0, -this.maxPitch, this.maxPitch);
+    this.baseFov = config.fov ?? 68;
+    this.bob = config.bob ?? 0.03;
+  }
+
+  /** Turns by a `Controls.look` amount: dragging right turns right, dragging up looks up. */
+  turn(look: Vec2): void {
+    this.yaw -= look.x;
+    this.pitch = clamp(this.pitch - look.y, -this.maxPitch, this.maxPitch);
+  }
+
+  /** Applies this frame's look. */
+  drive(input: RigInput): void {
+    this.turn(input.look);
+  }
+
+  /** Turns a `Controls.move` vector into a ground direction: y is where the eyes face. */
+  moveVector(move: Vec2): THREE.Vector3 {
+    const sin = Math.sin(this.yaw);
+    const cos = Math.cos(this.yaw);
+    return new THREE.Vector3(cos * move.x - sin * move.y, 0, -sin * move.x - cos * move.y);
+  }
+
+  /** Unit vector the eyes look along. */
+  forward(target = new THREE.Vector3()): THREE.Vector3 {
+    const flat = Math.cos(this.pitch);
+    return target.set(-Math.sin(this.yaw) * flat, Math.sin(this.pitch), -Math.cos(this.yaw) * flat);
+  }
+
+  /** Tells the rig how fast the character walks on the ground this frame, for the head bob. */
+  walk(speed: number, grounded: boolean, dt: number): void {
+    const target = grounded ? Math.min(1, speed / 5) : 0;
+    this.bobWeight += (target - this.bobWeight) * (1 - Math.exp(-10 * dt));
+    if (grounded) this.bobPhase += speed * BOB_RATE * Math.PI * dt;
+  }
+
+  /** Dips the view on landing, more for harder landings (downward speed). */
+  land(speed: number): void {
+    this.dipVelocity -= Math.min(speed, 20) * 0.12;
+  }
+
+  /** Current vertical offset of the eyes from bob and landing, for tests and effects. */
+  get eyeOffset(): number {
+    return Math.sin(this.bobPhase) * this.bob * this.bobWeight + this.dip;
+  }
+
+  update(dt: number): void {
+    // Critically damped spring back to zero, clamped so a fall never sinks the eyes far.
+    const k = DIP_RECOVER;
+    this.dipVelocity += (-k * k * this.dip - 2 * k * this.dipVelocity) * dt;
+    this.dip = clamp(this.dip + this.dipVelocity * dt, -DIP_MAX, 0);
+    this.pitch = clamp(this.pitch, -this.maxPitch, this.maxPitch);
+    const side = Math.cos(this.bobPhase * 0.5) * this.bob * 0.5 * this.bobWeight;
+    this.camera.position.set(
+      this.target.x + Math.cos(this.yaw) * side,
+      this.target.y + this.eyeHeight + this.eyeOffset,
+      this.target.z - Math.sin(this.yaw) * side,
+    );
+    this.camera.up.set(0, 1, 0);
+    this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    if (this.camera instanceof THREE.PerspectiveCamera) {
+      const fov = portraitSafeFov(this.camera.aspect, this.baseFov);
+      if (Math.abs(fov - this.camera.fov) > 1e-3) {
+        this.camera.fov = fov;
+        this.camera.updateProjectionMatrix();
+      }
+    }
+  }
+}
