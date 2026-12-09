@@ -11,7 +11,8 @@ export default defineConfig({
   testMatch: '**/*.smoke.ts',
   fullyParallel: true,
   // Software WebGL is CPU-heavy; more browsers at once than this starve each other.
-  workers: process.env.CI ? 2 : 3,
+  // CI runs one at a time: two at once timed out on GitHub's runners for this repo.
+  workers: process.env.CI ? 1 : 3,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
