@@ -195,7 +195,7 @@ keeps apart from other enemies. Cover is a set of marked spots.
 - **iPhone limits:** no fullscreen or orientation lock; Safari's bottom bar takes space. Controls
   stay clear of the safe areas.
 - **Asset size creep** with liberal Kenney use; held back by the 3 MB check (added with the first pack).
-- **Shared engine size:** every page loads the shared engine chunk. Resonance (`gem-clicker`, hidden) is at 178.9 KB of 180. Shooter-only modules must stay free of module-level side effects (mark scratch objects `/* @__PURE__ */`) so they load only in games that use them.
+- **Shared engine size:** every page loads the shared engine chunk. The heaviest page is Arena at 169.2 KB of 180 (the hidden demos that pushed it to 178.9 KB were removed in 0.3.1). Shooter-only modules must stay free of module-level side effects (mark scratch objects `/* @__PURE__ */`) so they load only in games that use them.
 
 ## 14. References
 
