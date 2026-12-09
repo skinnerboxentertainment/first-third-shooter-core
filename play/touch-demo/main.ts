@@ -73,8 +73,9 @@ controls.onTap((tap) => {
 app.onUpdate((dt) => {
   rig.drive(controls);
   body.walk(rig.moveVector(controls.move).multiplyScalar(MOVE_SPEED));
-  if (controls.button('jump').justPressed && body.jump()) app.sound('jump');
+  if (controls.button('jump').justPressed) body.jump();
   body.update(dt);
+  if (body.jumped) app.sound('jump');
   if (body.landed && body.lastLandingSpeed > 4) {
     app.sound('land', { volume: Math.min(1, body.lastLandingSpeed / 12) });
     app.shake.add(Math.min(0.5, body.lastLandingSpeed / 30));

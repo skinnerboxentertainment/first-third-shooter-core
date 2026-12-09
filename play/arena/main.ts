@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import {
   FirstPersonRig,
   Impacts,
+  ShoulderRig,
   Tracers,
+  ViewSwitch,
   Viewmodel,
   createExperience,
   crosshair as makeCrosshair,
@@ -12,7 +14,7 @@ import {
   type Hitbox,
 } from '../../engine/index.js';
 
-const VERSION = 'v0.3';
+const VERSION = 'v0.4';
 const ROUND_SECONDS = 60;
 const HALF = 18; // arena half-width in metres
 const WALK = 6;
@@ -77,7 +79,14 @@ const world = app.collision(level);
 
 const START = new THREE.Vector3(0, 0, 14);
 const body = world.mover({ position: START, radius: 0.35, height: 1.7, jumpSpeed: 8 });
-const rig = app.addRig(new FirstPersonRig(app.camera, { target: body.position, eyeHeight: 1.55 }));
+// One aim, two views: first person, or over the shoulder (VIEW switches).
+const rig = app.addRig(
+  new ViewSwitch(
+    app.camera,
+    new FirstPersonRig(app.camera, { target: body.position, eyeHeight: 1.55 }),
+    new ShoulderRig(app.camera, { target: body.position, pivotHeight: 1.5, side: 0.8, back: 2.8, up: 0.35, world }),
+  ),
+);
 
 // Stand-in gun built from boxes until the Kenney Blaster Kit model arrives.
 const held = new Viewmodel();
@@ -104,6 +113,41 @@ const flash = new THREE.Mesh(
 );
 flash.position.copy(MUZZLE);
 held.setFlash(flash);
+
+// Stand-in player for third person: blocky body, legs that swing, and the same gun held
+// out in front, tilted with the aim.
+const player = new THREE.Group();
+const suit = new THREE.MeshLambertMaterial({ color: 0x3a8fb7, transparent: true });
+const skin = new THREE.MeshLambertMaterial({ color: 0xe0b48a, transparent: true });
+const boots = new THREE.MeshLambertMaterial({ color: 0x2b2f36, transparent: true });
+const playerMaterials = [suit, skin, boots];
+function part(w: number, h: number, d: number, x: number, y: number, z: number, material: THREE.Material, parent: THREE.Object3D): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+part(0.46, 0.62, 0.26, 0, 1.12, 0, suit, player);
+part(0.26, 0.28, 0.26, 0, 1.6, 0, skin, player);
+const [leftLeg, rightLeg] = [-0.12, 0.12].map((x) => {
+  const hip = new THREE.Group();
+  hip.position.set(x, 0.8, 0);
+  part(0.17, 0.66, 0.2, 0, -0.36, 0, suit, hip);
+  part(0.18, 0.1, 0.26, 0, -0.75, -0.03, boots, hip);
+  player.add(hip);
+  return hip;
+});
+const arms = new THREE.Group();
+arms.position.set(0, 1.32, 0);
+part(0.12, 0.12, 0.42, 0.2, -0.06, -0.2, suit, arms);
+part(0.12, 0.12, 0.36, -0.12, -0.08, -0.26, suit, arms);
+const carried = new THREE.Group();
+carried.position.set(0.12, -0.04, -0.42);
+for (const piece of held.root.children) if (piece !== flash) carried.add(piece.clone());
+arms.add(carried);
+player.add(arms);
+app.scene.add(player);
+let stride = 0;
 
 const tracers = new Tracers({ width: 0.012 });
 const impacts = new Impacts();
@@ -200,11 +244,12 @@ const controls = app.controls({
   buttons: [
     { id: 'fire', label: 'FIRE', key: 'KeyF', pad: 'rt', look: true },
     { id: 'jump', label: 'JUMP', key: 'Space', pad: 'a' },
+    { id: 'view', label: 'VIEW', key: 'KeyV', pad: 'y' },
   ],
 });
 const flow = app.flow({
   title: 'Arena',
-  hint: 'Shoot the targets. Hit the yellow centre for triple points.',
+  hint: 'Shoot the targets; the yellow centre is triple. VIEW swaps first and third person.',
   version: VERSION,
 });
 const crosshair = makeCrosshair(app.hud);
@@ -230,12 +275,13 @@ const shotFrom = new THREE.Vector3();
 const shotEnd = new THREE.Vector3();
 const muzzle = new THREE.Vector3();
 function shoot(): void {
-  shotFrom.copy(app.camera.position);
+  rig.aimOrigin(shotFrom);
   const dir = spreadDirection(rig.forward(), spread);
   const hit = hitscan(shotFrom, dir, RANGE, world, hitboxes);
   if (hit) shotEnd.copy(hit.point);
   else shotEnd.copy(shotFrom).addScaledVector(dir, RANGE);
-  held.muzzleWorld(MUZZLE, app.camera, muzzle);
+  if (rig.amount < 0.5) held.muzzleWorld(MUZZLE, app.camera, muzzle);
+  else carried.localToWorld(muzzle.copy(MUZZLE));
   tracers.fire(muzzle, shotEnd);
   held.kick(1);
   app.shake.add(0.05);
@@ -267,18 +313,45 @@ function shoot(): void {
   });
 }
 
+function showPlayer(dt: number, speed: number): void {
+  player.position.copy(body.position);
+  player.rotation.y = rig.yaw;
+  arms.rotation.x = rig.pitch;
+  stride += (body.grounded ? speed : 0) * dt * 2.2;
+  const swing = body.grounded ? Math.sin(stride) * Math.min(1, speed / WALK) * 0.6 : 0.35;
+  if (leftLeg) leftLeg.rotation.x = swing;
+  if (rightLeg) rightLeg.rotation.x = body.grounded ? -swing : -0.2;
+  // The held gun shows in first person, the body in third. The body fades out when a wall
+  // pushes the camera right up behind it.
+  const third = rig.amount >= 0.5;
+  held.visible = !third;
+  const opacity = THREE.MathUtils.clamp((rig.third.distance - 0.5) / 0.7, 0, 1);
+  player.visible = third && opacity > 0.05;
+  for (const material of playerMaterials) {
+    material.opacity = opacity;
+    material.depthWrite = opacity > 0.99;
+  }
+  player.updateMatrixWorld();
+}
+
 app.onUpdate((dt) => {
   rig.drive(controls);
   const sprinting = Math.hypot(controls.move.x, controls.move.y) > 0.95;
   body.walk(rig.moveVector(controls.move).multiplyScalar(sprinting ? SPRINT : WALK));
-  if (controls.button('jump').justPressed && body.jump()) app.sound('jump');
+  if (controls.button('jump').justPressed) body.jump();
+  if (controls.button('view').justPressed) {
+    rig.toggle();
+    app.sound('click');
+  }
   body.update(dt);
+  if (body.jumped) app.sound('jump');
   if (body.landed) {
     rig.land(body.lastLandingSpeed);
     if (body.lastLandingSpeed > 6) app.sound('land');
   }
   const speed = Math.hypot(body.velocity.x, body.velocity.z);
   rig.walk(speed, body.grounded, dt);
+  showPlayer(dt, speed);
 
   moveTargets(dt);
   cooldown -= dt;

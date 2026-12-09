@@ -77,7 +77,7 @@ app.start();
 | Puzzle, board, drag-and-drop | `move: 'none', look: 'none'`; `onTap`, `onDrag` + `app.pick` | `app.topDownRig`, or place `app.camera` yourself |
 | Viewer, showcase | `move: 'none', look: 'drag'` | `app.orbitRig` |
 | One-button, runner | `move: 'none', look: 'none'`, one button | Place `app.camera` yourself |
-| First-person shooter | `move: 'stick', look: 'drag'`, a fire button with `look: true` | `app.addRig(new FirstPersonRig(app.camera, { target: body.position }))`, `Viewmodel` with `app.renderOnTop`, `hitscan`, `Tracers`, `Impacts`, `crosshair(app.hud)`, `app.landscapeOnly()`; see `play/arena` |
+| First-person shooter | `move: 'stick', look: 'drag'`, a fire button with `look: true` | `app.addRig(new FirstPersonRig(app.camera, { target: body.position }))`, `Viewmodel` with `app.renderOnTop`, `hitscan`, `Tracers`, `Impacts`, `crosshair(app.hud)`, `app.landscapeOnly()`; for third person and a view switch, `ViewSwitch` with a `FirstPersonRig` and a `ShoulderRig({ world })` in place of the rig; see `play/arena` |
 | Retro, arcade, grid | `move: 'dpad', look: 'none', directions: 4 or 8`, 2 or 4 buttons; read `direction` | `app.topDownRig` |
 
 Add `hint: 'Tap the crystal'` to `controls` for one game-specific line in the first-run
@@ -138,15 +138,18 @@ const body = world.mover({ position: start });
 
 app.onUpdate((dt) => {
   body.walk(rig.moveVector(controls.move).multiplyScalar(5));
-  if (controls.button('jump').justPressed && body.jump()) app.sound('jump');
+  if (controls.button('jump').justPressed) body.jump();
   body.update(dt);
+  if (body.jumped) app.sound('jump');      // includes a jump pressed just before landing
   if (body.landed && body.lastLandingSpeed > 4) app.shake.add(0.3);
   player.position.copy(body.position);      // feet position
 });
 ```
 
 A mover is a capsule that falls, jumps, stands on floors and ramps, and slides along
-walls. Level geometry is built once from meshes; call `world.rebuild()` after moving level
+walls. A jump still works for 0.1 s after walking off a ledge (`coyoteTime`), and one
+pressed up to 0.12 s before landing happens on touchdown (`jumpBuffer`); read
+`body.jumped` after `update` to catch both. Level geometry is built once from meshes; call `world.rebuild()` after moving level
 pieces. `world.raycast(origin, direction, far)` finds the nearest surface. For stacking,
 joints or vehicles, a full physics engine (Rapier) can be added per game; it is a 1.2 MB
 download, so it is not part of the engine.

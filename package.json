@@ -1,6 +1,6 @@
 {
   "name": "first-third-shooter-core",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "designation": "Demo",
   "private": true,
   "description": "Touch-first web experiences, one folder each, deployed together as one static site.",
