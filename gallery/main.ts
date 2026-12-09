@@ -4,6 +4,8 @@ export interface ExperienceMeta {
   readonly description: string;
   /** ISO date (YYYY-MM-DD) the experience was added; newest is listed first. */
   readonly added: string;
+  /** Leave the experience out of the gallery. It is still built and reachable by its URL. */
+  readonly hidden?: boolean;
 }
 
 const metas = import.meta.glob<ExperienceMeta>('../play/*/meta.json', {
@@ -16,6 +18,7 @@ if (!list) throw new Error('Gallery markup is missing #list');
 
 const entries = Object.entries(metas)
   .map(([path, meta]) => ({ slug: path.split('/').at(-2) ?? '', meta }))
+  .filter(({ meta }) => meta.hidden !== true)
   .sort((a, b) => b.meta.added.localeCompare(a.meta.added));
 
 for (const { slug, meta } of entries) {

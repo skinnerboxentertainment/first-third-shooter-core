@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { classicButtonLayout, dpadArea } from '../engine/index.js';
@@ -7,6 +7,12 @@ const playDir = resolve(import.meta.dirname, '..', 'play');
 const slugs = readdirSync(playDir, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && existsSync(resolve(playDir, entry.name, 'index.html')))
   .map((entry) => entry.name);
+/** Experiences whose meta.json says "hidden": true are built but left out of the gallery. */
+const listed = slugs.filter(
+  (slug) =>
+    (JSON.parse(readFileSync(resolve(playDir, slug, 'meta.json'), 'utf8')) as { hidden?: boolean })
+      .hidden !== true,
+);
 
 /** Collects uncaught exceptions and console errors from the page. */
 function watchErrors(page: Page): string[] {
@@ -42,13 +48,13 @@ async function canvasColours(page: Page): Promise<number> {
   });
 }
 
-test('the gallery lists every experience', async ({ page }) => {
+test('the gallery lists every experience that is not hidden', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('./');
   const links = page.locator('#list a');
-  await expect(links).toHaveCount(slugs.length);
+  await expect(links).toHaveCount(listed.length);
   const hrefs = await links.evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute('href')));
-  expect(hrefs.sort()).toEqual(slugs.map((slug) => `./play/${slug}/`).sort());
+  expect(hrefs.sort()).toEqual(listed.map((slug) => `./play/${slug}/`).sort());
   expect(errors).toEqual([]);
 });
 
