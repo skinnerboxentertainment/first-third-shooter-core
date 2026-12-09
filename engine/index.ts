@@ -80,6 +80,14 @@ export {
   type RigInput,
   type TopDownRigConfig,
 } from './rigs.js';
+export {
+  ShoulderRig,
+  ViewSwitch,
+  type CameraBlocker,
+  type ShoulderRigConfig,
+  type ViewMode,
+  type ViewSwitchConfig,
+} from './shoulder.js';
 export { createSave, type Save, type SaveData } from './save.js';
 export { Shake } from './shake.js';
 export { Tweens, ease, type Easing, type Tween, type TweenOptions } from './tween.js';

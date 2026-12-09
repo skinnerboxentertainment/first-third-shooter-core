@@ -105,6 +105,10 @@ export interface MoverConfig {
   /** How quickly horizontal speed reaches the requested speed, per second. Default 12 on the ground, 3 in the air. */
   readonly groundControl?: number;
   readonly airControl?: number;
+  /** Seconds after walking off a ledge during which a jump still works. Default 0.1. */
+  readonly coyoteTime?: number;
+  /** Seconds a jump pressed just before landing is remembered and done on touchdown. Default 0.12. */
+  readonly jumpBuffer?: number;
 }
 
 /**
@@ -129,6 +133,16 @@ export class Mover {
   private readonly capsule: Capsule;
   private readonly wish = new THREE.Vector3();
   private landedThisUpdate = false;
+  private readonly coyoteTime: number;
+  private readonly jumpBuffer: number;
+  /** Seconds since last standing on something; infinite until it first lands. */
+  private airTime = Infinity;
+  /** True from a jump until the next touchdown, so coyote time cannot give a second jump. */
+  private jumping = false;
+  /** Seconds left on a remembered jump request. */
+  private jumpQueued = 0;
+  private jumpedNow = false;
+  private jumpedThisUpdate = false;
 
   constructor(world: CollisionWorld, config: MoverConfig = {}) {
     this.world = world;
@@ -138,6 +152,8 @@ export class Mover {
     this.jumpSpeed = config.jumpSpeed ?? 9;
     this.groundControl = config.groundControl ?? 12;
     this.airControl = config.airControl ?? 3;
+    this.coyoteTime = config.coyoteTime ?? 0.1;
+    this.jumpBuffer = config.jumpBuffer ?? 0.12;
     this.position = (config.position ?? new THREE.Vector3()).clone();
     this.capsule = new Capsule(new THREE.Vector3(), new THREE.Vector3(), this.radius);
     this.syncCapsule();
@@ -153,12 +169,35 @@ export class Mover {
     this.wish.set(velocity.x, 0, velocity.z);
   }
 
-  /** Jumps if standing on something. Returns whether it jumped. */
+  /** True during the update in which the mover jumped, including a remembered jump done on touchdown. */
+  get jumped(): boolean {
+    return this.jumpedThisUpdate;
+  }
+
+  /**
+   * Jumps if standing on something, or if it walked off a ledge within `coyoteTime`.
+   * Otherwise the request is remembered for `jumpBuffer` seconds and done on landing.
+   * Returns whether it jumped now; read `jumped` after `update` to catch both.
+   */
   jump(): boolean {
-    if (!this.grounded) return false;
+    if (!this.canJump()) {
+      this.jumpQueued = this.jumpBuffer;
+      return false;
+    }
+    this.launch();
+    this.jumpedNow = true;
+    return true;
+  }
+
+  private canJump(): boolean {
+    return this.grounded || (!this.jumping && this.airTime <= this.coyoteTime);
+  }
+
+  private launch(): void {
     this.velocity.y = this.jumpSpeed;
     this.grounded = false;
-    return true;
+    this.jumping = true;
+    this.jumpQueued = 0;
   }
 
   /** Moves instantly, clearing velocity. */
@@ -166,12 +205,17 @@ export class Mover {
     this.position.copy(position);
     this.velocity.set(0, 0, 0);
     this.grounded = false;
+    this.jumping = false;
+    this.jumpQueued = 0;
+    this.airTime = Infinity;
     this.syncCapsule();
   }
 
   update(dt: number): void {
     const wasGrounded = this.grounded;
     this.landedThisUpdate = false;
+    this.jumpedThisUpdate = this.jumpedNow;
+    this.jumpedNow = false;
     const step = dt / SUBSTEPS;
     for (let i = 0; i < SUBSTEPS; i++) {
       const control = this.grounded ? this.groundControl : this.airControl;
@@ -215,6 +259,17 @@ export class Mover {
         this.velocity.y = 0;
       }
     }
+    if (this.grounded) {
+      this.airTime = 0;
+      if (this.velocity.y <= 0) this.jumping = false;
+      if (this.jumpQueued > 0) {
+        this.launch();
+        this.jumpedThisUpdate = true;
+      }
+    } else {
+      this.airTime += dt;
+    }
+    this.jumpQueued = Math.max(0, this.jumpQueued - dt);
     this.position.set(this.capsule.start.x, this.capsule.start.y - this.radius, this.capsule.start.z);
   }
 
