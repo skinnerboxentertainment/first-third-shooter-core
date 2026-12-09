@@ -94,8 +94,7 @@ between two buttons presses both. Keyboard and controller input snap to the same
 directions, and arrow keys move too when `look` is `none`. `controls.directions` can be
 switched between 4 and 8 while playing. The controls shrink on screens narrower than
 480 px so the D-pad never reaches the buttons. Use `app.hud.action(label, fn, { place:
-'top' })` for HUD buttons, so the bottom corners stay clear. `play/retro-pad` is the
-example.
+'top' })` for HUD buttons, so the bottom corners stay clear.
 
 Up to four buttons, most used first; they cluster in the bottom corner opposite the move
 stick and take touches ahead of a stick sharing that corner. Rigs made through `app` are
@@ -155,7 +154,7 @@ download, so it is not part of the engine.
 ## Game flow
 
 ```ts
-const flow = app.flow({ title: 'Coin rush', hint: 'Grab coins for 30 seconds' });
+const flow = app.flow({ title: 'Arena', hint: 'Shoot the targets' });
 flow.onStart(() => resetWorld());            // every start, including Play again
 flow.addScore(1);
 flow.end();                                  // game over; best score is saved
@@ -294,9 +293,7 @@ if (tune.get('shake')) app.shake.add(0.2);
   ignored and one 0.7 seconds later restarted.
 - The D-pad and button cluster are unit-tested for snapping, sliding, rolling, presses
   shorter than a frame, two thumbs, and layout clearance on a 360 px phone; disabling
-  the roll tracking failed four of those tests. The render check drives Retro pad with
-  real multi-touch: a held diagonal, a slide to up, A pressed while holding a direction,
-  switching to 4-way, and switching to two buttons.
+  the roll tracking failed four of those tests.
 - The render check also covers the loading screen (shown while the engine is held back,
   gone after the first frame), the error screen (shown for an uncaught error, dismissible)
   and the hints (shown on a first visit, cleared by a tap, not shown after a reload; in a

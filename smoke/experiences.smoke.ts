@@ -1,7 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { classicButtonLayout, dpadArea } from '../engine/index.js';
 
 const playDir = resolve(import.meta.dirname, '..', 'play');
 const slugs = readdirSync(playDir, { withFileTypes: true })
@@ -179,156 +178,12 @@ test('control hints show on the first visit for a touch screen, and not again', 
 });
 
 test('hints wait for play to start in a game with a start screen', async ({ page }) => {
-  await page.goto('./play/coin-rush/');
+  await page.setViewportSize({ width: 915, height: 412 });
+  await page.goto('./play/arena/');
   const start = page.locator('.xp-flow-button');
   await expect(start).toBeVisible({ timeout: 10_000 });
   await page.waitForTimeout(500);
   await expect(page.locator('.xp-hints')).toBeHidden();
   await start.tap();
   await expect(page.locator('.xp-hints')).toContainText('Left thumb: move');
-});
-
-test('the Tuning panel opens from the options panel, groups its settings and keeps changes', async ({ page }) => {
-  const errors = watchErrors(page);
-  const options = page.getByRole('dialog', { name: 'Options' });
-  // Hidden from players until ?tune has been in the address.
-  await page.goto('./play/gem-clicker/');
-  await expect(page.locator('.xp-flow-button')).toBeVisible({ timeout: 10_000 });
-  await page.locator('.xp-gear').tap();
-  await expect(options).toBeVisible();
-  await expect(options.locator('div', { hasText: 'Tuning' })).toHaveCount(0);
-
-  await page.goto('./play/gem-clicker/?tune');
-  const start = page.locator('.xp-flow-button');
-  await expect(start).toBeVisible({ timeout: 10_000 });
-  await start.tap();
-  await expect(page.locator('.xp-bar .xp-button', { hasText: 'Tuning' })).toHaveCount(0);
-  const tuning = page.getByRole('dialog', { name: 'Tuning' });
-  await expect(tuning).toBeHidden();
-
-  await page.locator('.xp-gear').tap();
-  const row = options.locator('div', { hasText: 'Tuning' });
-  await expect(row.locator('svg.xp-icon')).toHaveCount(1);
-  await row.getByRole('button', { name: 'Open' }).tap();
-  await expect(tuning).toBeVisible();
-  await expect(options).toBeHidden();
-  await expect(page.locator('.xp-flow')).toBeHidden();
-  for (const group of ['Feel', 'Flow', 'Juice']) {
-    await expect(tuning.locator('strong', { hasText: new RegExp(`^${group}$`) })).toHaveCount(1);
-  }
-
-  const shake = tuning.getByRole('checkbox', { name: 'Screen shake' });
-  await expect(shake).toBeChecked();
-  await shake.uncheck();
-  await tuning.getByRole('button', { name: 'Close' }).tap();
-  await expect(tuning).toBeHidden();
-
-  // Changes are saved, and the address can override them.
-  const reopen = async (query: string) => {
-    await page.goto(`./play/gem-clicker/${query}`);
-    await expect(page.locator('.xp-flow-button')).toBeVisible({ timeout: 10_000 });
-    await page.locator('.xp-flow-button').tap();
-    await page.locator('.xp-gear').tap();
-    await options.locator('div', { hasText: 'Tuning' }).getByRole('button', { name: 'Open' }).tap();
-    await expect(tuning).toBeVisible();
-  };
-  const readout = (label: string) => tuning.locator('label', { hasText: label }).locator('output');
-  await reopen('');
-  await expect(shake).not.toBeChecked();
-  await reopen('?tune=shake=on,beatWindow=0.12');
-  await expect(shake).toBeChecked();
-  await expect(readout('Beat window')).toHaveText('0.12');
-  await reopen('?tune=hum=off');
-  await expect(readout('Beat window')).toHaveText('0.12');
-  await expect(tuning.getByRole('checkbox', { name: 'Tuning hum' })).not.toBeChecked();
-  expect(errors).toEqual([]);
-});
-
-test('Resonance: with the turnable shield on, a drag on the shield turns it and a drag off it does not', async ({ page }) => {
-  const errors = watchErrors(page);
-  await page.goto('./play/gem-clicker/?tune=shield=on,drift=0');
-  await expect(page.locator('.xp-flow-button')).toBeVisible({ timeout: 10_000 });
-  await page.locator('.xp-flow-button').tap();
-  const box = await page.locator('canvas.xp-canvas').boundingBox();
-  if (!box) throw new Error('canvas has no size');
-  const aligned = page.locator('.xp-stat', { hasText: 'Aligned' }).locator('.xp-stat-value');
-  await expect(aligned).toHaveText('41%');
-  // Wait for play to begin: the title screen gone and a frame or two drawn.
-  await expect(page.locator('.xp-flow')).toBeHidden();
-  await page.waitForTimeout(300);
-  const cdp = await page.context().newCDPSession(page);
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
-  const drag = async (y = cy) => {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cx - 60, y }] });
-    for (let i = 1; i <= 20; i++) {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: cx - 60 + i * 6, y }] });
-      await page.waitForTimeout(16);
-    }
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  };
-  // A drag in the empty space below the shield turns the camera, which leaves the
-  // alignment alone.
-  await drag(cy + box.height * 0.3);
-  await page.waitForTimeout(800);
-  await expect(aligned).toHaveText('41%');
-  // Turning the shield changes how well the gem lines up with it. A slow machine can
-  // drop the first drag while play is still starting, so allow a few.
-  await expect(async () => {
-    await drag();
-    await expect(aligned).not.toHaveText('41%', { timeout: 1500 });
-  }).toPass({ timeout: 15_000 });
-  expect(errors).toEqual([]);
-});
-
-test('retro pad: D-pad slides between directions, buttons press while held, layouts switch', async ({ page }) => {
-  const errors = watchErrors(page);
-  await page.goto('./play/retro-pad/?smoke');
-  await expect(page.locator('.xp-boot')).toHaveCount(0, { timeout: 10_000 });
-  const box = await page.locator('canvas.xp-canvas').boundingBox();
-  if (!box) throw new Error('canvas has no size');
-  const view = { width: box.width, height: box.height };
-  const pad = dpadArea(view, 'left');
-  const primary = classicButtonLayout(4, view, 'right')[0];
-  if (!primary) throw new Error('no button layout');
-  const reach = pad.radius * 0.6;
-  const dpad = { x: box.x + pad.x, y: box.y + pad.y };
-  const buttonA = { x: box.x + primary.x, y: box.y + primary.y };
-  const padStat = page.locator('.xp-stat', { hasText: 'Pad' }).locator('.xp-stat-value');
-  const cdp = await page.context().newCDPSession(page);
-  const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number }[]) => {
-    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, id) => ({ ...p, id })) });
-  };
-
-  await touch('touchStart', [{ x: dpad.x + reach, y: dpad.y - reach }]);
-  await expect(padStat).toHaveText('↗');
-  await touch('touchMove', [{ x: dpad.x, y: dpad.y - reach }]);
-  await expect(padStat).toHaveText('↑');
-  await touch('touchStart', [{ x: dpad.x, y: dpad.y - reach }, buttonA]);
-  await expect(padStat).toHaveText('↑ A');
-  await touch('touchEnd', []);
-  await expect(padStat).toHaveText('·');
-
-  await page.getByRole('button', { name: '8-WAY' }).tap();
-  await expect(page.getByRole('button', { name: '4-WAY' })).toBeVisible();
-  await touch('touchStart', [{ x: dpad.x + reach, y: dpad.y - reach * 0.85 }]);
-  await expect(padStat).toHaveText('→');
-  await touch('touchEnd', []);
-
-  await page.getByRole('button', { name: '4 BTN' }).tap();
-  await expect(page).toHaveURL(/buttons=2/);
-  await expect(page.getByRole('button', { name: '2 BTN' })).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByRole('button', { name: '4-WAY' })).toBeVisible();
-  expect(errors).toEqual([]);
-});
-
-test('Resonance: the Resonance meter shows at the top from the title screen on', async ({ page }) => {
-  const errors = watchErrors(page);
-  await page.goto('./play/gem-clicker/');
-  await expect(page.locator('.xp-flow-button')).toBeVisible({ timeout: 10_000 });
-  const meter = page.locator('.xp-stat-meter');
-  await expect(meter).toContainText('Resonance');
-  await expect(meter.locator('.xp-stat-value')).toHaveText('0%');
-  await expect(meter.locator('.xp-meter-fill')).toHaveCount(1);
-  expect(errors).toEqual([]);
 });

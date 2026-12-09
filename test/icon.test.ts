@@ -7,10 +7,10 @@ describe('iconHref', () => {
   });
 
   it('links the icon two folders up from an experience', () => {
-    expect(iconHref('/play/gem-clicker/index.html')).toBe('../../favicon.ico');
+    expect(iconHref('/play/arena/index.html')).toBe('../../favicon.ico');
   });
 
   it('accepts Windows separators', () => {
-    expect(iconHref('\\play\\coin-rush\\index.html')).toBe('../../favicon.ico');
+    expect(iconHref('\\play\\touch-demo\\index.html')).toBe('../../favicon.ico');
   });
 });

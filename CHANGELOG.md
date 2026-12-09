@@ -2,6 +2,9 @@
 
 Each pull request raises `version` in `package.json` and adds a line here.
 
+## 0.3.1
+- Removed the hidden demos Coin rush, Crystal clicker, Gem clicker (Resonance) and Retro pad; Touch demo and Arena remain. Faster CI and about 10 KB more room under the per-page size limit.
+
 ## 0.3.0
 - New game: **Arena** (`play/arena`), first person on a 60-second target range, landscape only, with a stand-in gun.
 - Engine: `FirstPersonRig` (pitch clamp, portrait-safe field of view, head bob, landing dip) via `app.addRig`.
