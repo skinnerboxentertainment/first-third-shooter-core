@@ -13,6 +13,13 @@ on-screen controls, options, HUD, sound, collision, game flow, effects and savin
 already solved in `engine/`; a new experience is only its world and its rules, typically
 under 100 lines.
 
+## Design
+
+`docs/design.md` is the plan for this repo: goals, decisions, budgets, architecture and
+milestones for the shooter base. Read it before starting a feature, and update it in the
+same pull request as any change that contradicts it. `docs/kenney-index.md` lists the
+Kenney asset packs.
+
 ## Adding an experience
 
 1. `npm run new -- <slug> "<Title>" "<One-line description>"`. The slug is lowercase
@@ -56,6 +63,11 @@ Nothing else needs editing: the build and the gallery discover the new folder.
 - **Bump the version when shipping a feature.** An experience with a title screen passes
   `version` to `app.flow`; raise it in each pull request that changes how the experience
   looks or plays, so a reload on the phone shows whether the new build arrived.
+- **Shooters are landscape only** (design decision D2): they show a "turn your phone" card
+  in portrait. Other experiences stay portrait-or-landscape.
+- **Kenney assets are welcome** (CC0). Shared packs live in `public/assets/kenney/<pack>/`
+  with Kenney's licence file; load models on demand, never in the initial download.
+- **Add a `CHANGELOG.md` line** in every pull request.
 - **Bump the site version in every pull request.** Raise `version` in `package.json`
   (0.2.0 → 0.3.0 for a feature, → 0.2.1 for a fix). The gallery shows it with the
   `designation` ("Demo"), the build time and the commit, so a reload on the phone shows
