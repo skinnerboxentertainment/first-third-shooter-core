@@ -1,3 +1,5 @@
+import { versionLine } from '../engine/flow.js';
+
 /** Shape of every play/<slug>/meta.json. test/experiences.test.ts enforces it. */
 export interface ExperienceMeta {
   readonly title: string;
@@ -12,6 +14,16 @@ const metas = import.meta.glob<ExperienceMeta>('../play/*/meta.json', {
   eager: true,
   import: 'default',
 });
+
+const stamp = document.querySelector('#build');
+if (stamp) {
+  const version = typeof __SITE_VERSION__ === 'string' ? `v${__SITE_VERSION__}` : '';
+  const designation = typeof __SITE_DESIGNATION__ === 'string' ? __SITE_DESIGNATION__ : '';
+  const commit = typeof __BUILD_COMMIT__ === 'string' ? __BUILD_COMMIT__ : '';
+  const builtAt = typeof __BUILD_TIME__ === 'string' ? __BUILD_TIME__ : undefined;
+  const label = [version, designation].filter(Boolean).join(' · ');
+  stamp.textContent = [versionLine(label, builtAt), commit].filter(Boolean).join(' · ') || 'dev build';
+}
 
 const list = document.querySelector('#list');
 if (!list) throw new Error('Gallery markup is missing #list');
