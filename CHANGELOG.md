@@ -8,6 +8,9 @@ Each pull request raises `version` in `package.json` and adds a line here.
 - Engine: `ViewSwitch` shares yaw and pitch between a `FirstPersonRig` and a `ShoulderRig`, blends between them over 0.25 s, and gives `aimOrigin()` so third-person shots cannot hit anything behind the player.
 - Mover: coyote time (a jump still works 0.1 s after walking off a ledge) and jump buffer (a jump pressed up to 0.12 s before landing happens on touchdown); `mover.jumped` reports either.
 
+## 0.3.2
+- Fix: a surface at the very top or far edge of a level (such as a platform top that is the highest point) is solid again; movers fell through it and rays passed it. The collision octree's root box is now padded on every side.
+
 ## 0.3.1
 - Removed the hidden demos Coin rush, Crystal clicker, Gem clicker (Resonance) and Retro pad; Touch demo and Arena remain. Faster CI and about 10 KB more room under the per-page size limit.
 

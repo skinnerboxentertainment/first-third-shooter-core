@@ -4,6 +4,8 @@ import { Octree } from 'three/addons/math/Octree.js';
 
 /** Collision steps per update; more steps stop fast movers passing through thin walls. */
 const SUBSTEPS = 4;
+/** Padding around the level's bounds for the octree's root box, on every side. */
+const BOX_MARGIN = 0.01;
 
 export interface RayHit {
   readonly distance: number;
@@ -80,7 +82,12 @@ export class CollisionWorld {
         }
       });
     }
-    this.octree = octree.build();
+    // Not `octree.build()`: its `calcBox` pads the root box only on the low side, and the
+    // cells it splits into are min + halfsize sums that can end a rounding error short of
+    // the high side. A triangle lying exactly on the level's top or far edge (a platform
+    // top that is the highest point) then fits no cell and is dropped. Pad every side.
+    octree.box = octree.bounds.clone().expandByScalar(BOX_MARGIN);
+    this.octree = octree.split(0);
   }
 }
 
