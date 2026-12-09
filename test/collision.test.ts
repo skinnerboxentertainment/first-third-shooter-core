@@ -124,6 +124,27 @@ describe('Mover', () => {
     expect(airborne).toBe(0);
   });
 
+  it('stands on a surface that is the highest point of the level', () => {
+    // Each platform top (y = 2) is the top of the level. Three's Octree pads its root box
+    // only on the low side, so rounding left the top cells ending just below y = 2, the
+    // top faces were dropped from the tree, and the mover fell through them.
+    const platforms: [THREE.Mesh, THREE.Vector3][] = [
+      [box(4, 2, 4, -2, 1, 0), new THREE.Vector3(-1, 2.5, 0)],
+      [box(10, 2, 10, -5, 1, 0), new THREE.Vector3(-1, 2.5, 0)],
+      [box(4, 2, 4, -2.5, 1, 0), new THREE.Vector3(-1.5, 2.5, 0)],
+    ];
+    for (const [platform, start] of platforms) {
+      const world = level(platform);
+      expect(world.raycast(start, new THREE.Vector3(0, -1, 0))?.distance).toBeCloseTo(0.5);
+      const mover = world.mover({ position: start });
+      run(1, () => {
+        mover.update(DT);
+      });
+      expect(mover.position.y).toBeCloseTo(2, 2);
+      expect(mover.grounded).toBe(true);
+    }
+  });
+
   it('teleports with velocity cleared', () => {
     const mover = level().mover();
     mover.velocity.set(3, 3, 3);
